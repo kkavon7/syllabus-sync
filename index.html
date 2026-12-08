@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Syllabus Sync</title>
+  <meta name="description" content="Paste your syllabi, get every date on your real calendar, and see your whole semester at once. Runs in your browser — nothing is uploaded.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' rx='4' fill='%231f6f5c'/%3E%3Crect x='3' y='5' width='26' height='7' rx='3' fill='%23144d40'/%3E%3Cpath d='M10 19l4 4 8-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#top" id="top">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Syllabus Sync</span>
+      </a>
+      <span class="privacy-pill" title="Everything runs in this page. Nothing is sent to a server.">Nothing leaves your browser</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== Problem statement: KYLE WRITES THIS, WITHOUT AI ===== -->
+    <section class="wrap intro">
+      <h1>All your syllabi, one calendar, one look at the whole semester.</h1>
+
+      <div class="problem placeholder" id="problem">
+        <p class="placeholder-tag">Placeholder: Kyle writes these three lines himself, no AI</p>
+        <!-- KYLE: replace the three lines below with your own words. Do not use AI for this part. -->
+        <p><strong>The problem:</strong> [Kyle: one line on the problem]</p>
+        <p><strong>How I found it:</strong> [Kyle: one line on how you found it]</p>
+        <p><strong>What "fixed" looks like:</strong> [Kyle: one line on what fixed looks like]</p>
+      </div>
+
+      <div class="solution">
+        <h2>The solution</h2>
+        <ol class="steps-inline">
+          <li><strong>Paste</strong> the text of each syllabus.</li>
+          <li><strong>Check</strong> the dates it found. Anything it wasn't sure about is highlighted.</li>
+          <li><strong>Download</strong> one calendar file for Google, Apple or Outlook, and see your crunch weeks, back-loaded classes and what you need on the final.</li>
+        </ol>
+        <p class="muted">No account, no install, nothing uploaded. Your work is saved in this browser only.</p>
+      </div>
+    </section>
+
+    <!-- ===== The app ===== -->
+    <section class="wrap app" id="app" aria-label="Syllabus Sync app">
+      <div id="share-banner" class="banner" hidden></div>
+
+      <nav class="tabs" role="tablist" aria-label="Steps">
+        <button role="tab" data-tab="setup" aria-selected="true"><span class="n">1</span> Add syllabi</button>
+        <button role="tab" data-tab="review"><span class="n">2</span> Check dates <span class="badge" id="flag-count" hidden></span></button>
+        <button role="tab" data-tab="semester"><span class="n">3</span> Semester view</button>
+        <button role="tab" data-tab="guides"><span class="n">4</span> Study guides</button>
+        <button role="tab" data-tab="stand"><span class="n">5</span> Where do I stand?</button>
+        <button role="tab" data-tab="export"><span class="n">6</span> Calendar &amp; share</button>
+      </nav>
+
+      <div class="panel" id="panel-setup" role="tabpanel"></div>
+      <div class="panel" id="panel-review" role="tabpanel" hidden></div>
+      <div class="panel" id="panel-semester" role="tabpanel" hidden></div>
+      <div class="panel" id="panel-guides" role="tabpanel" hidden></div>
+      <div class="panel" id="panel-stand" role="tabpanel" hidden></div>
+      <div class="panel" id="panel-export" role="tabpanel" hidden></div>
+    </section>
+
+    <!-- ===== Did it work? KYLE WRITES THIS after testing ===== -->
+    <section class="wrap did-it-work" id="did-it-work">
+      <h2>Did it work?</h2>
+      <div class="placeholder">
+        <p class="placeholder-tag">Placeholder: Kyle fills this in after Dec 12 to 13 testing</p>
+        <p><strong>Who used it:</strong> [Kyle: who tested it and how many classes each]</p>
+        <p><strong>Did it fix the problem:</strong> [Kyle: what happened]</p>
+        <p><strong>What changed after feedback:</strong> [Kyle: what you fixed or added]</p>
+        <table class="tester-table">
+          <thead><tr><th>Tester</th><th>Dates right out of the box</th><th>Dates fixed by hand</th><th>Imported the calendar?</th><th>Surprised by</th><th>Asked for</th></tr></thead>
+          <tbody><tr><td>[ ]</td><td>[ ]</td><td>[ ]</td><td>[ ]</td><td>[ ]</td><td>[ ]</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <!-- KYLE: put your full name here. -->
+      <p><strong>Built by Kyle</strong> · BMIS 235 Final Project · Fall 2026</p>
+      <p class="muted">Syllabus Sync runs entirely in your browser. Syllabus text and grades are never uploaded; they're saved only in this browser's storage. Sample syllabi are made up.</p>
+    </div>
+  </footer>
+
+  <script src="js/parser.js"></script>
+  <script src="js/ics.js"></script>
+  <script src="js/samples.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
