@@ -316,6 +316,41 @@
   // Spring break, holidays etc. apply to every class; "no class this week" only to this one.
   function isCampusBreak(line) { return /\b(spring|fall|autumn|winter|thanksgiving|mid-?term|reading)\s+break\b|holiday|recess|\b(university|campus|college)\s+closed|labor day|memorial day|mlk|martin luther king|presidents'? day|veterans day/i.test(line); }
 
+  // Tables often paste as one cell per line, leaving a date alone on its own line.
+  // Join each lone date to its description: the next line, or the line before it when
+  // the block ends on a date. Every joined row is flagged so the student checks it.
+  function pairLoneDates(lines) {
+    var out = { text: {}, skip: {}, above: false };
+    function lone(l) {
+      var d = findDates(l);
+      if (!d.length) return false;
+      var rest = l;
+      d.slice().reverse().forEach(function (x) { rest = rest.slice(0, x.s) + ' ' + rest.slice(x.e); });
+      return !/[a-z0-9]/i.test(rest.replace(/\b(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?\b|\band\b/gi, ''));
+    }
+    function partner(l) {
+      if (l === undefined || !l.trim() || l.length > 160 || findDates(l).length || /^\s*(week|wk)\b/i.test(l)) return false;
+      // "MWF 11:00-11:50" under a date is a meeting time, not something due.
+      return !(findTimeRanges(l).length && classify(l) === 'topic');
+    }
+    for (var i = 0; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      var end = i;
+      while (end + 1 < lines.length && lines[end + 1].trim()) end++;
+      var last = lone(lines[end]);
+      for (var j = i; j <= end; j++) {
+        if (!lone(lines[j])) continue;
+        var p = last ? j - 1 : j + 1;
+        if (p < i || p > end || out.text[p] !== undefined || !partner(lines[p])) continue;
+        out.text[p] = lines[j].trim() + '    ' + lines[p].trim();
+        out.skip[j] = true;
+        if (last) out.above = true;
+      }
+      i = end;
+    }
+    return out;
+  }
+
   // ---------- Main ----------
 
   function parse(text, opts) {
@@ -380,8 +415,11 @@
       res.items.push(o);
     }
 
+    var paired = pairLoneDates(lines);
     lines.forEach(function (raw, idx) {
-      var line = raw.replace(/\s+$/, '');
+      if (paired.skip[idx]) return;
+      var wasPaired = paired.text[idx] !== undefined;
+      var line = (wasPaired ? paired.text[idx] : raw).replace(/\s+$/, '');
       if (!line.trim()) { prevLine = ''; ctxDate = null; return; }
       res.stats.lines++;
       var wk = /^\s*(?:week|wk)\.?\s*(\d{1,2})\b/i.exec(line);
@@ -437,6 +475,7 @@
         var pctW = /(\d{1,3}(?:\.\d+)?)\s*%/.exec(line);
         resolved.forEach(function (r, i) {
           var flags = [];
+          if (wasPaired) flags.push('The date was on a separate line — check it goes with this');
           if (r.assumed) flags.push('No year in the syllabus — assumed ' + r.iso.slice(0, 4));
           if (resolved.length > 1 && !series) flags.push('This line has ' + resolved.length + ' dates — check this is the right one');
           if (r.endIso && type !== 'break') flags.push('Date range (' + r.iso + ' to ' + r.endIso + ') — used the first day');
@@ -455,6 +494,8 @@
             flags: flags, notes: notes, source: line.trim(), line: idx + 1
           });
         });
+        // More work can be listed under the same date.
+        if (wasPaired && !paired.above) { ctxDate = resolved[0].iso; ctxAge = 0; }
         prevLine = line;
         return;
       }

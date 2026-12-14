@@ -12,6 +12,7 @@ Everything runs in the browser. Nothing is uploaded. Saved work stays in the bro
 - `presentation.html`: the two-minute presentation deck
 - `css/styles.css`: styles, with light/dark mode and phone layout
 - `js/parser.js`: rules-based syllabus reader (dates, keywords, grade weights, meeting times, policies). Anything it guesses gets flagged.
+- `js/files.js`: reads PDF, Word (.docx) and text files in the browser. PDFs use the pdf.js library, loaded from cdnjs when needed; the file itself is never uploaded
 - `js/ics.js`: calendar file writer
 - `js/app.js`: page logic (review table, analytics, study guides, grade calculator, check-in, share link, free-time compare)
 - `js/samples.js`: three fake sample syllabi with different layouts

@@ -222,16 +222,17 @@
   }
 
   // ---------- parsing a class ----------
-  function parseClass(id) {
+  function parseClass(id, confirmed) {
     var c = cls(id);
     if (!c.text.trim()) { c.summary = 'Paste the syllabus text first.'; renderSetup(); return; }
     var res = P.parse(c.text, { termStart: state.term.auto ? '' : state.term.start, today: todayISO() });
     var existing = state.items.filter(function (i) { return i.classId === id; });
-    if (existing.length && !confirm('Re-read ' + (c.name || 'this class') + '? This replaces its ' + existing.length + ' rows in the table, including any edits.')) return;
+    if (existing.length && !confirmed && !confirm('Re-read ' + (c.name || 'this class') + '? This replaces its ' + existing.length + ' rows in the table, including any edits.')) return;
     state.items = state.items.filter(function (i) { return i.classId !== id; }).concat(res.items.map(function (it) {
       return Object.assign({}, it, { id: uid(), classId: id, done: false, reviewed: false });
     }));
-    if (!c.name.trim() && res.className) c.name = res.className;
+    // Use the name from the syllabus, unless the student typed their own.
+    if ((!c.name.trim() || c.name === c.autoName) && res.className) c.name = c.autoName = res.className;
     c.meetings = res.meetings.map(function (m) { return Object.assign({ id: uid() }, m); });
     c.components = res.components.map(function (x) { return { id: uid(), name: x.name, weight: x.weight, drop: x.drop || 0, scores: '', flags: x.flags, source: x.source }; });
     c.policies = Object.assign(c.policies, {
@@ -263,6 +264,25 @@
       '. ' + (flagged ? flagged + ' need a look' + (noDate ? ' (' + noDate + ' with no date)' : '') + '.' : 'Nothing flagged.');
     save();
     renderAll();
+  }
+
+  // Read an uploaded file into a class, then parse it. The file never leaves the browser.
+  function loadFile(id, file) {
+    var c = cls(id);
+    if (!c || !file) return;
+    var rows = state.items.filter(function (i) { return i.classId === id; }).length;
+    if (rows && !confirm('Replace the syllabus for ' + (c.name || 'this class') + '? Its ' + rows + ' rows and any edits will be replaced.')) { renderSetup(); return; }
+    var msg = $('[data-cid="' + id + '"] .summary');
+    if (msg) msg.textContent = 'Reading ' + file.name + '…';
+    window.SyllabusFiles.read(file).then(function (text) {
+      if (cls(id) !== c) return; // class was removed meanwhile
+      c.text = text; c.fileName = file.name;
+      parseClass(id, true);
+    }).catch(function (e) {
+      if (cls(id) !== c) return;
+      var m = (e && e.message) || 'Could not read that file. Paste the text instead.';
+      if (rows) { renderAll(); alert(m); } else { c.summary = m; save(); renderAll(); }
+    });
   }
 
   // ---------- tabs ----------
@@ -306,16 +326,17 @@
     var hasData = state.items.length > 0;
     var anyRead = state.classes.some(function (c) { return /^Found/.test(c.summary || ''); });
     el.innerHTML =
-      '<div class="panel-head"><div><h2>Add your syllabi</h2><p class="muted">Copy all the text from a syllabus and paste it here. One box per class.</p></div></div>' +
+      '<div class="panel-head"><div><h2>Add your syllabi</h2><p class="muted">Add the syllabus you downloaded for each class. One box per class.</p></div></div>' +
       '<div class="class-list">' + state.classes.map(function (c, i) {
         var read = /^Found/.test(c.summary || '');
-        var area = '<textarea data-f="text" rows="6" placeholder="Paste the whole syllabus here" aria-label="Syllabus text for class ' + (i + 1) + '">' + esc(c.text) + '</textarea>';
+        var upload = '<label class="file-drop"><input type="file" data-file accept=".pdf,.docx,.txt,.md,application/pdf,text/plain"><span><strong>' + (read ? 'Choose a different file' : 'Choose syllabus file') + '</strong><small>PDF, Word or text. You can also drag it here.</small></span></label>';
+        var area = upload + '<textarea data-f="text" rows="' + (read ? 6 : 3) + '" placeholder="Or paste the syllabus text here" aria-label="Syllabus text for class ' + (i + 1) + '">' + esc(c.text) + '</textarea>';
         var remove = state.classes.length > 1 ? '<button class="icon-btn" data-act="remove-class" title="Remove this class" aria-label="Remove this class">✕</button>' : '';
         return '<article class="class-card" data-cid="' + c.id + '" style="--c:' + esc(c.color) + '">' + (read
           ? '<div class="class-card-head"><input class="class-name" type="text" value="' + esc(c.name) + '" data-f="name" aria-label="Class name"><span class="summary">✓ ' + esc(c.summary.split(/[,.]/)[0]) + '</span>' + remove + '</div>' +
-            fold('text-' + c.id, 'Edit syllabus text or color', area + '<div class="class-card-foot"><button class="btn small" data-act="parse">Read it again</button><label>Color <input type="color" value="' + esc(c.color) + '" data-f="color"></label></div>')
+            (c.fileName ? '<p class="muted small file-name">From ' + esc(c.fileName) + '</p>' : '') + fold('text-' + c.id, 'Change file, text or color', area + '<div class="class-card-foot"><button class="btn small" data-act="parse">Read it again</button><label>Color <input type="color" value="' + esc(c.color) + '" data-f="color"></label></div>')
           : (remove ? '<div class="class-card-head"><strong class="class-name">Class ' + (i + 1) + '</strong>' + remove + '</div>' : '') + area +
-            '<div class="class-card-foot"><button class="btn primary" data-act="parse">Read this syllabus</button><span class="summary">' + esc(c.summary || '') + '</span></div>') + '</article>';
+            '<div class="class-card-foot"><button class="btn' + (c.text.trim() ? ' primary' : '') + '" data-act="parse">Read pasted text</button><span class="summary" role="status">' + esc(c.summary || '') + '</span></div>') + '</article>';
       }).join('') + '</div>' +
       '<p class="setup-actions"><button class="btn" data-act="add-class">+ Add another class</button>' +
       (hasData ? '<button class="btn ghost" data-act="clear-all">Start over</button>' : '<button class="btn ghost" data-act="load-samples">No syllabus handy? Try samples</button>') + '</p>' +
@@ -1004,7 +1025,7 @@
       case 'clear-all':
         if (!confirm('Delete all classes, dates and grades saved in this browser? This cannot be undone.')) return;
         state = blankState(); state.classes.push(newClass('')); save(); renderAll(); return;
-      case 'add-class': var nc = newClass(''); nc.color = nextColor(); state.classes.push(nc); save(); renderSetup(); $('[data-cid="' + nc.id + '"] textarea').focus(); return;
+      case 'add-class': var nc = newClass(''); nc.color = nextColor(); state.classes.push(nc); save(); renderSetup(); $('[data-cid="' + nc.id + '"] [data-file]').focus(); return;
       case 'remove-class':
         var rc = cls(card.dataset.cid);
         var n = state.items.filter(function (i) { return i.classId === rc.id; }).length;
@@ -1157,7 +1178,21 @@
       if (back) back.focus();
     }, 0);
   }
-  document.addEventListener('change', onField);
+  document.addEventListener('change', function (e) {
+    if (e.target.hasAttribute && e.target.hasAttribute('data-file')) { loadFile(e.target.closest('[data-cid]').dataset.cid, e.target.files[0]); return; }
+    onField(e);
+  });
+  // Drag a file onto a class box. Dropping anywhere else does nothing (instead of leaving the page).
+  ['dragover', 'drop'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') === -1) return;
+      e.preventDefault();
+      var card = e.target.closest && e.target.closest('.class-card');
+      $$('.class-card.drag').forEach(function (x) { x.classList.remove('drag'); });
+      if (type === 'dragover') { if (card) card.classList.add('drag'); }
+      else if (card) loadFile(card.dataset.cid, e.dataTransfer.files[0]);
+    });
+  });
   document.addEventListener('toggle', function (e) {
     var k = e.target.dataset && e.target.dataset.fold;
     if (k && e.target.isConnected) { state.ui.open = state.ui.open || {}; state.ui.open[k] = e.target.open; save(); }
