@@ -267,3 +267,31 @@ ul.plain li { display: flex; justify-content: space-between; gap: 10px; padding:
 .notes { margin-top: 3px; font-size: .74rem; color: var(--muted); display: grid; }
 .deck-link { margin-left: auto; font-size: .9rem; font-weight: 600; white-space: nowrap; }
 .app { scroll-margin-top: 64px; }
+.problem { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: var(--radius); padding: 14px 18px; margin: 16px 0; }
+.problem p:last-child { margin-bottom: 0; }
+
+/* Simple view */
+.wrap { max-width: 960px; }
+h1 { font-size: clamp(1.5rem, 3.4vw, 2rem); max-width: none; margin-top: 1em; }
+.problem { font-size: .95rem; }
+.solution h2 { font-size: 1.15rem; margin-bottom: .3em; }
+.tab-more { margin-left: auto; align-self: center; padding: 0 4px 0 16px; font-size: .78rem; color: var(--muted); }
+.tabs button.extra { font-size: .84rem; padding: 10px 8px; }
+.panel { padding: 24px; }
+.lead { font-size: 1.15rem; }
+.setup-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.next-step { margin: 24px 0 8px; }
+.fold { border-top: 1px solid var(--line); }
+.folds { margin-top: 24px; border-bottom: 1px solid var(--line); }
+.fold > summary { cursor: pointer; padding: 12px 2px; font-weight: 600; font-size: .95rem; }
+.fold-body { padding: 4px 2px 18px; }
+.class-card .fold { border: 0; }
+.class-card .fold > summary { padding: 2px 0; font-weight: 400; font-size: .85rem; color: var(--muted); }
+.class-card .fold-body { padding: 8px 0 0; }
+.class-card-foot label { display: flex; align-items: center; gap: 6px; }
+.class-card .summary { white-space: nowrap; }
+.term-box { margin: 0; border: 0; padding: 0; background: none; }
+.items-table.simple .cell-class { white-space: nowrap; padding-top: 7px; font-size: .88rem; }
+.items-table.simple input[type=checkbox] { margin-top: 9px; }
+.items-table.simple .what { width: 60%; }
+@media (max-width: 760px) { .panel { padding: 16px; } .class-card .summary { white-space: normal; } .items-table input[type=text] { min-width: 150px; } }
