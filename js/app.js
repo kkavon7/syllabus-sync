@@ -257,7 +257,7 @@
     }
     var flagged = res.items.filter(function (i) { return i.flags.length; }).length;
     var noDate = res.items.filter(function (i) { return !i.date; }).length;
-    c.summary = 'Found ' + res.items.length + ' dated rows' +
+    c.summary = 'Found ' + res.items.length + ' rows' +
       (res.components.length ? ', ' + res.components.length + ' grade weights' : '') +
       (res.meetings.length ? ', ' + res.meetings.length + ' meeting times' : '') +
       '. ' + (flagged ? flagged + ' need a look' + (noDate ? ' (' + noDate + ' with no date)' : '') + '.' : 'Nothing flagged.');
@@ -290,33 +290,37 @@
     return '<div class="empty"><p>' + msg + '</p><p><button class="btn" data-act="go-setup">Go to step 1</button> <button class="btn primary" data-act="load-samples">Try it with sample syllabi</button></p></div>';
   }
 
+  // Short label for tight spaces: "ECON 201: Principles..." -> "ECON 201"
+  function shortName(id) { return className(id).split(':')[0]; }
+  // A section that starts closed and stays how the user left it, even after a re-render.
+  function fold(key, title, body) {
+    return '<details class="fold" data-fold="' + key + '"' + ((state.ui.open || {})[key] ? ' open' : '') + '><summary>' + title + '</summary><div class="fold-body">' + body + '</div></details>';
+  }
+  function nextStep(tab, label) { return '<p class="next-step"><button class="btn primary big-btn" data-act="goto" data-to="' + tab + '">' + label + ' →</button></p>'; }
+
   // =====================================================================
   // 1. SETUP
   // =====================================================================
   function renderSetup() {
     var el = $('#panel-setup');
     var hasData = state.items.length > 0;
+    var anyRead = state.classes.some(function (c) { return /^Found/.test(c.summary || ''); });
     el.innerHTML =
-      '<div class="panel-head"><div><h2>Add your syllabi</h2><p class="muted">Open each syllabus PDF, select all the text (Ctrl/Cmd + A), copy, and paste it below. One box per class.</p></div>' +
-      '<div class="head-actions"><button class="btn" data-act="load-samples">Load 3 sample syllabi</button>' +
-      (hasData ? ' <button class="btn ghost" data-act="clear-all">Start over</button>' : '') + '</div></div>' +
-
+      '<div class="panel-head"><div><h2>Add your syllabi</h2><p class="muted">Copy all the text from a syllabus and paste it here. One box per class.</p></div></div>' +
       '<div class="class-list">' + state.classes.map(function (c, i) {
-        return '<article class="class-card" data-cid="' + c.id + '" style="--c:' + esc(c.color) + '">' +
-          '<div class="class-card-head">' +
-          '<input type="color" value="' + esc(c.color) + '" data-f="color" aria-label="Class color">' +
-          '<input class="class-name" type="text" placeholder="Class name (filled in for you, e.g. ECON 201)" value="' + esc(c.name) + '" data-f="name" aria-label="Class name">' +
-          (state.classes.length > 1 ? '<button class="icon-btn" data-act="remove-class" title="Remove this class" aria-label="Remove this class">✕</button>' : '') +
-          '</div>' +
-          '<textarea data-f="text" rows="7" placeholder="Paste the whole syllabus here: schedule, grading breakdown, policies, meeting times…" aria-label="Syllabus text for class ' + (i + 1) + '">' + esc(c.text) + '</textarea>' +
-          '<div class="class-card-foot"><button class="btn primary" data-act="parse">Read this syllabus</button>' +
-          '<span class="summary">' + esc(c.summary || '') + '</span>' +
-          (c.summary && /Found/.test(c.summary) ? ' <button class="link" data-act="go-review">Check the dates →</button>' : '') + '</div>' +
-          '</article>';
+        var read = /^Found/.test(c.summary || '');
+        var area = '<textarea data-f="text" rows="6" placeholder="Paste the whole syllabus here" aria-label="Syllabus text for class ' + (i + 1) + '">' + esc(c.text) + '</textarea>';
+        var remove = state.classes.length > 1 ? '<button class="icon-btn" data-act="remove-class" title="Remove this class" aria-label="Remove this class">✕</button>' : '';
+        return '<article class="class-card" data-cid="' + c.id + '" style="--c:' + esc(c.color) + '">' + (read
+          ? '<div class="class-card-head"><input class="class-name" type="text" value="' + esc(c.name) + '" data-f="name" aria-label="Class name"><span class="summary">✓ ' + esc(c.summary.split(/[,.]/)[0]) + '</span>' + remove + '</div>' +
+            fold('text-' + c.id, 'Edit syllabus text or color', area + '<div class="class-card-foot"><button class="btn small" data-act="parse">Read it again</button><label>Color <input type="color" value="' + esc(c.color) + '" data-f="color"></label></div>')
+          : (remove ? '<div class="class-card-head"><strong class="class-name">Class ' + (i + 1) + '</strong>' + remove + '</div>' : '') + area +
+            '<div class="class-card-foot"><button class="btn primary" data-act="parse">Read this syllabus</button><span class="summary">' + esc(c.summary || '') + '</span></div>') + '</article>';
       }).join('') + '</div>' +
-      '<p><button class="btn" data-act="add-class">+ Add another class</button></p>' +
-
-      '<details class="term-box"' + (hasData ? ' open' : '') + '><summary><strong>Semester dates and breaks</strong> <span class="muted">(filled in from your syllabi, change if wrong)</span></summary>' +
+      '<p class="setup-actions"><button class="btn" data-act="add-class">+ Add another class</button>' +
+      (hasData ? '<button class="btn ghost" data-act="clear-all">Start over</button>' : '<button class="btn ghost" data-act="load-samples">No syllabus handy? Try samples</button>') + '</p>' +
+      (anyRead ? nextStep('review', 'Check the dates') : '') +
+      (hasData ? fold('term', 'Semester dates and breaks', '<div class="term-box">' +
       '<div class="grid-2">' +
       '<label>First day of classes<input type="date" id="term-start" value="' + esc(state.term.start) + '"></label>' +
       '<label>Last day of classes<input type="date" id="term-end" value="' + esc(state.term.end) + '"></label>' +
@@ -329,8 +333,7 @@
           '<td><select data-bf="classId"><option value="">All classes</option>' + state.classes.map(function (c) { return '<option value="' + c.id + '"' + (b.classId === c.id ? ' selected' : '') + '>' + esc(c.name || 'Untitled') + ' only</option>'; }).join('') + '</select></td>' +
           '<td><button class="icon-btn" data-act="del-break" aria-label="Delete break">✕</button></td></tr>';
       }).join('') +
-      '</tbody></table><button class="btn small" data-act="add-break">+ Add a break</button>' +
-      '</details>';
+      '</tbody></table><button class="btn small" data-act="add-break">+ Add a break</button></div>') : '');
   }
 
   // =====================================================================
@@ -342,58 +345,55 @@
       el.innerHTML = '<div class="panel-head"><div><h2>Check the dates</h2></div></div>' + emptyState('Nothing to check yet. Read a syllabus in step 1 first.');
       return;
     }
-    var f = state.ui.filterClass, flaggedOnly = state.ui.flaggedOnly;
-    var rows = state.items.filter(function (i) {
-      return cls(i.classId) && (f === 'all' || i.classId === f) && (!flaggedOnly || (i.flags.length && !i.reviewed));
-    }).sort(function (a, b) {
+    var f = state.ui.filterClass, detail = !!state.ui.details;
+    if (f !== 'all' && !cls(f)) f = state.ui.filterClass = 'all';
+    function flagged(i) { return i.flags.length && !i.reviewed; }
+    var inClass = state.items.filter(function (i) { return cls(i.classId) && (f === 'all' || i.classId === f); });
+    // Anything flagged is always shown, even in the simple view.
+    var rows = inClass.filter(function (i) { return detail || i.include || flagged(i) || GRADED.indexOf(i.type) > -1; }).sort(function (a, b) {
+      if (!!flagged(a) !== !!flagged(b)) return flagged(a) ? -1 : 1;
       if (!a.date !== !b.date) return a.date ? 1 : -1;
       return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
     });
-    var all = state.items.filter(function (i) { return cls(i.classId); });
-    var nFlag = all.filter(function (i) { return i.flags.length && !i.reviewed; }).length;
-    var nNoDate = all.filter(function (i) { return !i.date; }).length;
-    var nCal = all.filter(function (i) { return i.include && i.date; }).length;
+    var nHidden = inClass.length - rows.length;
+    var nFlag = inClass.filter(flagged).length;
 
     el.innerHTML =
       '<div class="panel-head"><div><h2>Check the dates</h2>' +
-      '<p class="muted">Every row shows the line it came from. <mark class="flag-chip">Yellow rows</mark> are guesses: fix them or click <em>Looks right</em>. Untick a row to leave it off your calendar.</p></div></div>' +
-      '<div class="stat-row">' +
-      stat(all.length, 'rows found') + stat(nFlag, 'need a look', nFlag ? 'warn' : '') + stat(nNoDate, 'have no date', nNoDate ? 'warn' : '') + stat(nCal, 'going on your calendar') +
-      '</div>' +
-      '<div class="toolbar"><label>Show <select id="filter-class">' + classOptions(f, true) + '</select></label>' +
-      '<label class="check"><input type="checkbox" id="flagged-only"' + (flaggedOnly ? ' checked' : '') + '> Only rows that need a look</label>' +
-      '<button class="btn small" data-act="add-row">+ Add a row</button>' +
-      (nFlag ? '<button class="btn small ghost" data-act="ok-all">Mark all as looks right</button>' : '') + '</div>' +
-      '<div class="table-wrap"><table class="items-table"><thead><tr>' +
-      '<th title="Put on calendar">Cal</th><th>Class</th><th>What</th><th>Date</th><th>Time (optional)</th><th>Type</th><th title="Percent of the class grade">Weight %</th><th></th>' +
+      '<p class="muted">' + (nFlag ? '<mark class="flag-chip"><strong>' + nFlag + ' need a look.</strong></mark> They are at the top in yellow. Fix the date or click <em>Looks right</em>.' : '<strong>All checked.</strong> Change anything that looks wrong.') + '</p></div></div>' +
+      '<div class="toolbar"><select id="filter-class" aria-label="Class">' + classOptions(f, true) + '</select>' +
+      '<button class="btn small" data-act="add-row">+ Add a date</button>' +
+      '<label class="check"><input type="checkbox" id="show-details"' + (detail ? ' checked' : '') + '> Show all details</label></div>' +
+      '<div class="table-wrap"><table class="items-table' + (detail ? '' : ' simple') + '"><thead><tr>' +
+      '<th title="Put on calendar">Keep</th><th>Class</th><th>What</th><th>Date</th>' + (detail ? '<th>Time</th><th>Type</th><th title="Percent of the class grade">Weight %</th>' : '') + '<th></th>' +
       '</tr></thead><tbody>' +
-      (rows.length ? rows.map(itemRow).join('') : '<tr><td colspan="8" class="muted center">No rows match this filter.</td></tr>') +
+      (rows.length ? rows.map(function (i) { return itemRow(i, detail); }).join('') : '<tr><td colspan="8" class="muted center">Nothing to show for this class.</td></tr>') +
       '</tbody></table></div>' +
-      renderMeetingsEditor();
+      (nHidden ? '<p class="muted small">' + nHidden + ' class topics, readings and breaks are hidden and stay off your calendar. Tick <em>Show all details</em> to see them.</p>' : '') +
+      fold('meetings', 'Class times and office hours', renderMeetingsEditor()) +
+      nextStep('semester', 'See your semester');
     updateFlagBadge();
   }
-  function stat(n, label, cls) { return '<div class="stat ' + (cls || '') + '"><span class="stat-n">' + n + '</span><span class="stat-l">' + label + '</span></div>'; }
 
-  function itemRow(i) {
+  function itemRow(i, detail) {
     var flagged = i.flags.length && !i.reviewed;
     return '<tr data-id="' + i.id + '" class="' + (flagged ? 'flag' : '') + (i.include ? '' : ' off') + '">' +
       '<td><input type="checkbox" data-f="include"' + (i.include ? ' checked' : '') + ' aria-label="Put on calendar"></td>' +
-      '<td><span class="cell-class">' + dot(i.classId) + '<select data-f="classId" aria-label="Class">' + classOptions(i.classId) + '</select></span></td>' +
+      '<td><span class="cell-class">' + dot(i.classId) + (detail ? '<select data-f="classId" aria-label="Class">' + classOptions(i.classId) + '</select>' : esc(shortName(i.classId))) + '</span></td>' +
       '<td class="what"><input type="text" data-f="title" value="' + esc(i.title) + '" aria-label="Title">' +
-      (i.source ? '<div class="src" title="Line ' + esc(i.line || '') + ' of the syllabus">“' + esc(i.source) + '”</div>' : '<div class="src">Added by you</div>') +
+      (!detail && !flagged ? '' : i.source ? '<div class="src" title="Line ' + esc(i.line || '') + ' of the syllabus">“' + esc(i.source) + '”</div>' : '<div class="src">Added by you</div>') +
       (flagged ? '<div class="flags">' + i.flags.map(function (f) { return '<span>⚠ ' + esc(f) + '</span>'; }).join('') +
         '<button class="btn tiny" data-act="ok">Looks right</button></div>' : '') +
-      (i.notes && i.notes.length ? '<div class="notes">' + i.notes.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div>' : '') + '</td>' +
+      (detail && i.notes && i.notes.length ? '<div class="notes">' + i.notes.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div>' : '') + '</td>' +
       '<td><input type="date" data-f="date" value="' + esc(i.date) + '" aria-label="Date"></td>' +
-      '<td class="times"><input type="time" data-f="time" value="' + esc(i.time) + '" aria-label="Start time"><input type="time" data-f="endTime" value="' + esc(i.endTime) + '" aria-label="End time"></td>' +
+      (!detail ? '' : '<td class="times"><input type="time" data-f="time" value="' + esc(i.time) + '" aria-label="Start time"><input type="time" data-f="endTime" value="' + esc(i.endTime) + '" aria-label="End time"></td>' +
       '<td><select data-f="type" aria-label="Type">' + TYPES.map(function (t) { return '<option value="' + t + '"' + (t === i.type ? ' selected' : '') + '>' + TYPE_LABEL[t] + '</option>'; }).join('') + '</select></td>' +
-      '<td><input type="number" data-f="weight" min="0" max="100" step="0.5" value="' + (i.weight == null ? '' : esc(i.weight)) + '" aria-label="Weight percent"></td>' +
+      '<td><input type="number" data-f="weight" min="0" max="100" step="0.5" value="' + (i.weight == null ? '' : esc(i.weight)) + '" aria-label="Weight percent"></td>') +
       '<td><button class="icon-btn" data-act="del-row" title="Delete row" aria-label="Delete row">✕</button></td></tr>';
   }
 
   function renderMeetingsEditor() {
-    return '<h3 class="section-title">Class meetings and office hours</h3>' +
-      '<p class="muted">These become weekly repeating events between your first and last day of classes, skipping breaks.</p>' +
+    return '<p class="muted">These become weekly repeating events between your first and last day of classes, skipping breaks.</p>' +
       state.classes.map(function (c) {
         return '<div class="meet-block" data-cid="' + c.id + '"><h4>' + dot(c.id) + esc(c.name || 'Untitled class') + '</h4>' +
           (c.meetings.length ? '<div class="table-wrap"><table class="mini-table meet-table"><thead><tr><th>What</th><th>Days</th><th>Start</th><th>End</th><th>Where</th><th></th></tr></thead><tbody>' +
@@ -425,11 +425,11 @@
     var range = analysisRange();
 
     // Countdowns
-    var exams = items.filter(function (i) { return i.type === 'exam' && i.date >= today; }).sort(byDate).slice(0, 8);
+    var exams = items.filter(function (i) { return i.type === 'exam' && i.date >= today; }).sort(byDate).slice(0, 4);
     var countdown = '<div class="countdowns">' + (exams.length ? exams.map(function (e) {
       var d = daysBetween(today, e.date);
       return '<div class="count-card" style="--c:' + esc(classColor(e.classId)) + '"><span class="count-n">' + d + '</span><span class="count-l">day' + (d === 1 ? '' : 's') + '</span>' +
-        '<span class="count-t">' + esc(e.title) + '</span><span class="count-s">' + esc(className(e.classId)) + ' · ' + fmtDate(e.date) + '</span></div>';
+        '<span class="count-t">' + esc(e.title) + '</span><span class="count-s">' + esc(shortName(e.classId)) + ' · ' + fmtDate(e.date) + '</span></div>';
     }).join('') : '<p class="muted">No upcoming exams.</p>') + '</div>';
 
     // Weeks
@@ -457,7 +457,6 @@
     var maxLoad = Math.max.apply(null, weeks.map(function (w) { return w.load; }).concat([1]));
     var maxCount = Math.max.apply(null, weeks.map(function (w) { return w.items.length; }).concat([1]));
     var useWeight = items.some(function (i) { return num(i.weight); });
-    var hot = weeks.filter(function (w) { return w.flags.length; });
     var heaviest = weeks.slice().sort(function (a, b) { return (b.load - a.load) || (b.items.length - a.items.length); })[0];
 
     var weekRows = weeks.map(function (wk) {
@@ -471,7 +470,7 @@
       return '<div class="week-row' + (wk.flags.length ? ' hot' : '') + (wk.isBreak ? ' brk' : '') + (today >= wk.start && today < addDays(wk.start, 7) ? ' now' : '') + '">' +
         '<span class="week-l">' + fmtShort(wk.start) + '</span>' +
         '<span class="bar">' + (segs || (wk.isBreak ? '<span class="brk-l">break</span>' : '')) + '</span>' +
-        '<span class="week-v">' + (wk.items.length ? wk.items.length + ' due' + (useWeight && wk.load ? ' · ' + round1(wk.load) + ' pts' : '') : '') +
+        '<span class="week-v">' + (wk.items.length ? wk.items.length + ' due' : '') +
         (wk.flags.length ? ' <span class="hot-l">⚠ ' + esc(wk.flags.join(', ')) + '</span>' : '') + '</span></div>';
     }).join('');
 
@@ -515,18 +514,17 @@
     });
 
     el.innerHTML =
-      '<div class="panel-head"><div><h2>Your semester at a glance</h2><p class="muted">Across ' + state.classes.filter(function (c) { return items.some(function (i) { return i.classId === c.id; }); }).length + ' classes, ' + items.length + ' graded deadlines. ' +
-      (heaviest && heaviest.items.length ? 'Heaviest week: <strong>' + fmtShort(heaviest.start) + '</strong>.' : '') + '</p></div></div>' +
-      '<h3 class="section-title">Exam countdowns</h3>' + countdown +
-      '<h3 class="section-title">Crunch weeks</h3>' +
-      '<p class="muted small">Each bar is one week. ' + (useWeight ? 'Length = how many grade points are due that week (all classes added together).' : 'Length = number of things due.') + ' Colors are classes.</p>' +
-      (hot.length ? '<div class="callout warn"><strong>' + hot.length + ' week' + (hot.length > 1 ? 's' : '') + ' to plan around:</strong> ' + hot.map(function (w) { return fmtShort(w.start) + ' (' + w.flags.join(', ') + ')'; }).join('; ') + '</div>' : '') +
-      '<div class="weeks">' + weekRows + '</div>' +
-      legend() +
-      (clashes.length ? '<h3 class="section-title">Same-day conflicts</h3><ul class="clash-list">' + clashes.join('') + '</ul>' : '') +
-      '<h3 class="section-title">Back-loaded classes</h3><p class="muted small">How much of each grade is due in the last 3 weeks (from ' + fmtShort(cutoff) + '). 40% or more is flagged.</p>' +
-      '<div class="back">' + backRows + '</div>' +
-      '<h3 class="section-title">What each grade is made of</h3><div class="weights">' + weightRows + '</div>';
+      '<div class="panel-head"><div><h2>Your semester</h2><p class="lead">' +
+      (heaviest && heaviest.items.length ? 'Your heaviest week starts <strong>' + fmtShort(heaviest.start) + '</strong>, with ' + heaviest.items.length + ' thing' + (heaviest.items.length > 1 ? 's' : '') + ' due.' : '') + '</p></div></div>' +
+      '<h3>Next exams</h3>' + countdown +
+      '<h3 class="section-title">Week by week</h3>' +
+      '<p class="muted small">Longer bar = ' + (useWeight ? 'more of your grade' : 'more things') + ' due that week. Yellow weeks have two or more big deadlines.</p>' +
+      '<div class="weeks">' + weekRows + '</div>' + legend() +
+      '<div class="folds">' +
+      (clashes.length ? fold('clash', 'Big deadlines on the same day (' + clashes.length + ')', '<ul class="clash-list">' + clashes.join('') + '</ul>') : '') +
+      fold('back', 'How much of each grade lands at the end', '<p class="muted small">Share due in the last 3 weeks (from ' + fmtShort(cutoff) + '). 40% or more is flagged.</p><div class="back">' + backRows + '</div>') +
+      fold('weights', 'What each grade is made of', '<div class="weights">' + weightRows + '</div>') + '</div>' +
+      nextStep('export', 'Get your calendar');
   }
   function legend() {
     return '<div class="legend">' + state.classes.map(function (c) { return '<span>' + dot(c.id) + esc(c.name || 'Untitled') + '</span>'; }).join('') + '</div>';
@@ -610,11 +608,10 @@
     var remainingName = g.remaining.length === 1 ? 'the ' + esc(g.remaining[0].name) : 'the remaining ' + round1(g.remW) + '% of the grade';
 
     el.innerHTML =
-      '<div class="panel-head"><div><h2>Where do I stand?</h2><p class="muted">Type the scores you have so far. It tells you what you need on what is left, using the weights from your syllabus.</p></div>' +
+      '<div class="panel-head"><div><h2>What do I need on the final?</h2><p class="muted">Type your scores so far to see what you need on the rest.</p></div>' +
       '<div class="head-actions"><select id="stand-class">' + classOptions(cid) + '</select></div></div>' +
 
-      '<div class="stand-grid"><section class="card">' +
-      '<h3>What do I need on the final?</h3>' +
+      '<section class="plain-card">' +
       '<div class="table-wrap"><table class="mini-table comp-table"><thead><tr><th>Graded part</th><th>Weight %</th><th>My scores so far <span class="muted small">(e.g. 85, 92, 17/20)</span></th><th>Drop lowest</th><th>Avg</th><th></th></tr></thead><tbody>' +
       c.components.map(function (x) {
         var avg = compAverage(x);
@@ -632,18 +629,16 @@
       (g.finalGrade != null ? '<p class="big">Final grade: <strong>' + round1(g.finalGrade) + '% (' + letterFor(c, g.finalGrade) + ')</strong></p>' :
         (g.total ? '<p>You need this average on ' + remainingName + ':</p><div class="targets">' + targets + '</div>' : '')) +
       '<p class="small muted">Grade cutoffs: A <input class="tiny-num" type="number" data-cut="A" value="' + c.cutoffs.A + '"> B <input class="tiny-num" type="number" data-cut="B" value="' + c.cutoffs.B + '"> C <input class="tiny-num" type="number" data-cut="C" value="' + c.cutoffs.C + '"></p>' +
-      '</div></section>' +
-
-      '<section class="card"><h3>Attendance and late work</h3>' +
+      '</div></section><div class="folds">' +
+      fold('attend', 'Attendance and late work',
       '<div class="counter"><span>Absences allowed</span><input class="tiny-num" type="number" min="0" data-pf="absAllowed" value="' + (p.absAllowed == null ? '' : p.absAllowed) + '" placeholder="?"></div>' +
       '<div class="counter"><span>Absences used</span><button class="icon-btn" data-act="abs-minus" aria-label="One fewer">−</button><strong class="abs-n">' + (p.absUsed || 0) + '</strong><button class="icon-btn" data-act="abs-plus" aria-label="One more">+</button></div>' +
       (p.absAllowed != null ? '<p class="' + ((p.absUsed || 0) >= p.absAllowed ? 'warn-text' : 'muted') + ' small">' + Math.max(0, p.absAllowed - (p.absUsed || 0)) + ' left before it costs you.</p>' : '') +
       '<div class="counter"><span>Late penalty % per day</span><input class="tiny-num" type="number" min="0" max="100" data-pf="latePerDay" value="' + (p.latePerDay == null ? '' : p.latePerDay) + '" placeholder="?"></div>' +
       (p.latePerDay != null ? '<p class="small">Turned in 1 day late, the best you can get is <strong>' + Math.max(0, 100 - p.latePerDay) + '%</strong>; 2 days: <strong>' + Math.max(0, 100 - 2 * p.latePerDay) + '%</strong>; 3 days: <strong>' + Math.max(0, 100 - 3 * p.latePerDay) + '%</strong>.</p>' : '') +
       (p.lateNote ? '<p class="small src">“' + esc(p.lateNote) + '”</p>' : '') +
-      (p.sources && p.sources.length ? '<details class="small"><summary>Where these came from</summary>' + p.sources.map(function (s) { return '<p class="src">“' + esc(s) + '”</p>'; }).join('') + '</details>' : '') +
-      '</section></div>' +
-      renderQuestionnaire();
+      (p.sources && p.sources.length ? '<details class="small"><summary>Where these came from</summary>' + p.sources.map(function (s) { return '<p class="src">“' + esc(s) + '”</p>'; }).join('') + '</details>' : '')) +
+      fold('checkin', 'Plan my week', renderQuestionnaire()) + '</div>';
   }
 
   function renderQuestionnaire() {
@@ -675,7 +670,7 @@
         return '<li><strong>' + esc(p.item.title) + '</strong> <span class="muted small">(' + fmtDate(p.item.date) + (num(p.item.weight) ? ', ' + p.item.weight + '%' : '') + ')</span>' + (p.hours ? ' — about <strong>' + p.hours + ' h</strong>' : '') + '</li>';
       }).join('') + '</ol>' : '<p class="muted small">Nothing pressing in the next 10 days.</p>') + '</div></div>';
 
-    return '<section class="card questionnaire"><h3>Quick check-in: where do I stand?</h3>' +
+    return '<section class="questionnaire">' +
       '<div class="q-grid">' +
       '<label>Class<select id="q-class">' + classOptions(q.classId) + '</select></label>' +
       '<label>My current grade (%)<input type="number" min="0" max="100" step="0.1" id="q-current" value="' + esc(q.current) + '" placeholder="' + (g.current != null ? round1(g.current) + ' (from scores)' : 'e.g. 84') + '"></label>' +
@@ -810,9 +805,17 @@
     var termMissing = !state.term.start || !state.term.end;
 
     el.innerHTML =
-      '<div class="panel-head"><div><h2>Put it on your calendar</h2><p class="muted">One file with every class. Works with Google Calendar, Apple Calendar and Outlook.</p></div></div>' +
-      '<div class="export-grid"><section class="card">' +
-      '<h3>What goes in the file</h3>' +
+      '<div class="panel-head"><div><h2>Get your calendar</h2><p class="muted">One file with every class, for Google, Apple or Outlook.</p></div></div>' +
+      (termMissing && s.meetings ? '<p class="small warn-text">⚠ Set your first and last day of classes in step 1 to include weekly meetings.</p>' : '') +
+      (noDate ? '<p class="small warn-text">⚠ ' + noDate + ' row' + (noDate > 1 ? 's have' : ' has') + ' no date and will be left out. <button class="link" data-act="go-review">Fix in step 2</button></p>' : '') +
+      '<p><button class="btn primary big-btn" data-act="download"' + (ev.length ? '' : ' disabled') + '>Download my calendar</button></p>' +
+      '<p class="muted small">Includes ' + nDue + ' due dates' + (nMeet ? ', your weekly classes' : '') + (nStudy ? ', ' + nStudy + ' study sessions' : '') + (nStart ? ', ' + nStart + ' start-by reminders' : '') + '.</p>' +
+      '<div class="folds">' +
+      fold('how', 'How to add the file to my calendar',
+      '<details><summary><strong>Google Calendar</strong> (computer, not the phone app)</summary><ol class="small"><li>Open calendar.google.com. Tip: first make a new calendar called "Semester" (Settings → Add calendar → Create new calendar) so you can remove it all in one click later.</li><li>Settings (gear) → <em>Import &amp; export</em> → <em>Import</em>.</li><li>Choose <code>my-semester.ics</code>, pick the calendar, click <em>Import</em>.</li><li>Google ignores reminders in imported files and uses your calendar\'s default notifications instead.</li></ol></details>' +
+      '<details><summary><strong>Apple Calendar</strong> (Mac or iPhone)</summary><ol class="small"><li>Mac: double-click the file, or File → Import, then pick a calendar.</li><li>iPhone: open the downloaded file from Files or Mail and tap <em>Add All</em>.</li><li>Reminders in the file are kept.</li></ol></details>' +
+      '<details><summary><strong>Outlook</strong></summary><ol class="small"><li>Outlook on the web: Calendar → <em>Add calendar</em> → <em>Upload from file</em> → choose the file and a calendar.</li><li>Outlook desktop: File → Open &amp; Export → Import/Export → <em>Import an iCalendar (.ics)</em>.</li></ol></details>' + '<p class="muted small">Changed something? Delete the old imported events first so nothing doubles up.</p>') +
+      fold('opts', 'Choose what goes in it',
       '<label class="check"><input type="checkbox" checked disabled> Due dates and exams <span class="muted small">(' + nDue + ')</span></label>' +
       '<label class="check"><input type="checkbox" data-set="meetings"' + (s.meetings ? ' checked' : '') + '> Weekly class meetings <span class="muted small">(repeat weekly, skip breaks)</span></label>' +
       '<label class="check"><input type="checkbox" data-set="office"' + (s.office ? ' checked' : '') + '> Office hours</label>' +
@@ -825,30 +828,15 @@
       '<h3>Reminders</h3>' +
       '<label class="check"><input type="checkbox" data-set="alerts.week"' + (s.alerts.week ? ' checked' : '') + '> A week before</label>' +
       '<label class="check"><input type="checkbox" data-set="alerts.day"' + (s.alerts.day ? ' checked' : '') + '> The day before</label>' +
-      '<label class="check"><input type="checkbox" data-set="alerts.morning"' + (s.alerts.morning ? ' checked' : '') + '> The morning of</label>' +
-      (termMissing && s.meetings ? '<p class="small warn-text">⚠ Set your first and last day of classes in step 1 to include weekly meetings.</p>' : '') +
-      (noDate ? '<p class="small warn-text">⚠ ' + noDate + ' row' + (noDate > 1 ? 's have' : ' has') + ' no date and will be left out. <button class="link" data-act="go-review">Fix in step 2</button></p>' : '') +
-      '<p><button class="btn primary big-btn" data-act="download"' + (ev.length ? '' : ' disabled') + '>Download my-semester.ics</button></p>' +
-      '<p class="muted small">' + ev.length + ' events' + (nMeet ? ' (' + nMeet + ' repeating)' : '') + '. The file is made on your device.</p>' +
-      '</section>' +
-
-      '<section class="card"><h3>How to import it</h3>' +
-      '<details open><summary><strong>Google Calendar</strong> (computer, not the phone app)</summary><ol class="small"><li>Open calendar.google.com. Tip: first make a new calendar called "Semester" (Settings → Add calendar → Create new calendar) so you can remove it all in one click later.</li><li>Settings (gear) → <em>Import &amp; export</em> → <em>Import</em>.</li><li>Choose <code>my-semester.ics</code>, pick the calendar, click <em>Import</em>.</li><li>Google ignores reminders in imported files and uses your calendar\'s default notifications instead.</li></ol></details>' +
-      '<details><summary><strong>Apple Calendar</strong> (Mac or iPhone)</summary><ol class="small"><li>Mac: double-click the file, or File → Import, then pick a calendar.</li><li>iPhone: open the downloaded file from Files or Mail and tap <em>Add All</em>.</li><li>Reminders in the file are kept.</li></ol></details>' +
-      '<details><summary><strong>Outlook</strong></summary><ol class="small"><li>Outlook on the web: Calendar → <em>Add calendar</em> → <em>Upload from file</em> → choose the file and a calendar.</li><li>Outlook desktop: File → Open &amp; Export → Import/Export → <em>Import an iCalendar (.ics)</em>.</li></ol></details>' +
-      '<p class="muted small">Changed something? Delete the old imported events (or the whole "Semester" calendar) and import the new file, so nothing doubles up.</p>' +
-      '</section></div>' +
-
-      '<div class="export-grid"><section class="card"><h3>Share by link</h3>' +
+      '<label class="check"><input type="checkbox" data-set="alerts.morning"' + (s.alerts.morning ? ' checked' : '') + '> The morning of</label>') +
+      fold('share', 'Share with friends',
       '<p class="small muted">Packs your dates, meeting times and weights into the link itself. No server: whoever opens it sees a copy. Syllabus text and your scores are not included.</p>' +
       '<button class="btn" data-act="make-link">Make my share link</button>' +
-      '<div class="share-out" id="share-out" hidden><input type="text" readonly id="share-url" aria-label="Share link"><button class="btn small" data-act="copy-link">Copy</button></div>' +
-      '</section>' +
-      '<section class="card"><h3>Compare calendars with friends</h3>' +
+      '<div class="share-out" id="share-out" hidden><input type="text" readonly id="share-url" aria-label="Share link"><button class="btn small" data-act="copy-link">Copy</button></div>' + '<h3 class="section-title">Find times you are both free</h3>' +
       '<p class="small muted">Paste friends\' share links (one per line) to find times when everyone is out of class.</p>' +
       '<textarea id="compare-links" rows="3" placeholder="https://…#s=…">' + esc(state.compare) + '</textarea>' +
       '<button class="btn" data-act="compare">Find free times</button>' +
-      '<div id="compare-out"></div></section></div>';
+      '<div id="compare-out"></div>') + '</div>';
   }
 
   // ---------- share link encoding (no server) ----------
@@ -1010,6 +998,7 @@
     var item = row && state.items.find(function (i) { return i.id === row.dataset.id; });
     switch (act) {
       case 'load-samples': loadSamples(); return;
+      case 'goto': showTab(btn.dataset.to); $('#app').scrollIntoView(); return;
       case 'go-setup': showTab('setup'); return;
       case 'go-review': showTab('review'); return;
       case 'clear-all':
@@ -1024,15 +1013,15 @@
         state.items = state.items.filter(function (i) { return i.classId !== rc.id; });
         save(); renderAll(); return;
       case 'parse': parseClass(card.dataset.cid); return;
-      case 'add-break': state.breaks.push({ id: uid(), label: 'No class', start: '', end: '' }); save(); renderSetup(); $('.term-box').open = true; return;
-      case 'del-break': var bid = btn.closest('[data-bid]').dataset.bid; state.breaks = state.breaks.filter(function (b) { return b.id !== bid; }); save(); renderSetup(); $('.term-box').open = true; return;
+      case 'add-break': state.breaks.push({ id: uid(), label: 'No class', start: '', end: '' }); save(); renderSetup(); return;
+      case 'del-break': var bid = btn.closest('[data-bid]').dataset.bid; state.breaks = state.breaks.filter(function (b) { return b.id !== bid; }); save(); renderSetup(); return;
       case 'ok': item.reviewed = true; save(); renderReview(); return;
       case 'ok-all': state.items.forEach(function (i) { if (cls(i.classId) && (state.ui.filterClass === 'all' || i.classId === state.ui.filterClass)) i.reviewed = true; }); save(); renderReview(); return;
       case 'del-row': state.items = state.items.filter(function (i) { return i !== item; }); save(); renderReview(); return;
       case 'add-row':
         var cid = state.ui.filterClass !== 'all' ? state.ui.filterClass : state.classes[0].id;
-        state.items.push({ id: uid(), classId: cid, title: 'New item', date: '', endDate: '', time: '', endTime: '', type: 'assignment', weight: null, include: true, flags: [], source: '', done: false, reviewed: true });
-        save(); renderReview(); var inp = $('#panel-review tr[data-id] input[data-f=title]'); if (inp) { inp.focus(); inp.select(); } return;
+        var nid = uid(); state.items.push({ id: nid, classId: cid, title: 'New item', date: '', endDate: '', time: '', endTime: '', type: 'assignment', weight: null, include: true, flags: [], source: '', done: false, reviewed: true });
+        save(); renderReview(); var inp = $('#panel-review tr[data-id="' + nid + '"] input[data-f=title]'); if (inp) { inp.focus(); inp.select(); } return;
       case 'add-meet': cls(card.dataset.cid).meetings.push({ id: uid(), kind: 'class', label: 'Class', days: [], start: '', end: '', location: '', flags: [] }); save(); renderReview(); return;
       case 'del-meet': var mc = cls(card.dataset.cid), mid = btn.closest('[data-mid]').dataset.mid; mc.meetings = mc.meetings.filter(function (m) { return m.id !== mid; }); save(); renderReview(); return;
       case 'print': window.print(); return;
@@ -1062,6 +1051,7 @@
         dismissBanner(); save(); showTab('semester'); return;
       case 'shared-compare':
         state.compare = (state.compare ? state.compare + '\n' : '') + location.href;
+        state.ui.open = state.ui.open || {}; state.ui.open.share = true;
         dismissBanner(); save(); showTab('export'); runCompare(); return;
       case 'shared-dismiss': dismissBanner(); return;
     }
@@ -1120,7 +1110,7 @@
     }
     // Review filters
     if (t.id === 'filter-class') { state.ui.filterClass = t.value; save(); renderReview(); return; }
-    if (t.id === 'flagged-only') { state.ui.flaggedOnly = t.checked; save(); renderReview(); return; }
+    if (t.id === 'show-details') { state.ui.details = t.checked; save(); renderReview(); return; }
     // Guides
     if (t.id === 'guide-class') { state.ui.guideClass = t.value; save(); renderGuides(); return; }
     if (t.dataset.gf === 'studyLink') { cls(t.dataset.cid).studyLink = t.value.trim(); save(); if (e.type === 'change') renderGuides(); return; }
@@ -1168,6 +1158,10 @@
     }, 0);
   }
   document.addEventListener('change', onField);
+  document.addEventListener('toggle', function (e) {
+    var k = e.target.dataset && e.target.dataset.fold;
+    if (k && e.target.isConnected) { state.ui.open = state.ui.open || {}; state.ui.open[k] = e.target.open; save(); }
+  }, true);
   document.addEventListener('input', function (e) {
     var t = e.target;
     // Only save on typing; heavy re-renders wait for "change".
