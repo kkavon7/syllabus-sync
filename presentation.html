@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kyle Kavon · Syllabus Sync</title>
+<style>
+  :root { --green: #1f6f5c; --ink: #1c1f1e; --muted: #5d6461; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.3; }
+  .slide { display: none; min-height: 100%; padding: 6vmin 7vmin; flex-direction: column; }
+  .slide.on { display: flex; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; flex-wrap: wrap; border-bottom: 4px solid var(--ink); padding-bottom: 2vmin; margin-bottom: 5vmin; }
+  h1 { font-size: clamp(2rem, 7vmin, 5rem); letter-spacing: -.02em; line-height: 1.05; margin: 0; }
+  .top span { font-size: clamp(1rem, 2.6vmin, 1.7rem); color: var(--muted); font-weight: 600; }
+  .home { display: grid; grid-template-columns: 1.2fr 1fr; gap: 6vmin; flex: 1; }
+  .lines { display: flex; flex-direction: column; justify-content: space-around; gap: 3vmin; }
+  .line { border-left: 6px solid var(--green); padding-left: 2.5vmin; }
+  h2 { font-size: clamp(1rem, 2.5vmin, 1.7rem); color: var(--green); margin: 0 0 .3em; }
+  .line p { font-size: clamp(1.15rem, 3.6vmin, 2.6rem); margin: 0; }
+  .todo { color: #6b716e; font-style: italic; }
+  .cards { display: flex; flex-direction: column; gap: 3vmin; }
+  .card { flex: 1; display: flex; flex-direction: column; justify-content: center; border-radius: 16px; padding: 4vmin; color: #fff; text-decoration: none; background: var(--green); }
+  .card.dark { background: var(--ink); }
+  .card strong { font-size: clamp(1.6rem, 5.2vmin, 3.8rem); line-height: 1.1; }
+  .card span { font-size: clamp(1rem, 2.7vmin, 1.8rem); margin-top: .4em; }
+  .card:hover { filter: brightness(1.15); }
+  a:focus-visible { outline: 4px solid #f0b429; outline-offset: 4px; }
+  .takeaways { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 3vmin; }
+  .back { align-self: flex-start; margin-top: 4vmin; color: var(--green); font-weight: 700; font-size: clamp(1rem, 2.6vmin, 1.6rem); }
+  @media (max-width: 700px) { .home { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- ===== SLIDE 1: home. The three lines must match the home page word for word. ===== -->
+<section class="slide on" id="home">
+  <header class="top"><h1>Kyle Kavon</h1><span>BMIS 235 · Final Project</span></header>
+  <div class="home">
+    <div class="lines">
+      <div class="line"><h2>The problem</h2><p class="todo">[Kyle writes this, no AI]</p></div>
+      <div class="line"><h2>How I found it</h2><p class="todo">[Kyle writes this, no AI]</p></div>
+      <div class="line"><h2>What "fixed" looks like</h2><p class="todo">[Kyle writes this, no AI]</p></div>
+    </div>
+    <nav class="cards" aria-label="Slides">
+      <a class="card" href="index.html#app"><strong>The solution →</strong><span>Syllabus Sync, live</span></a>
+      <a class="card dark" href="#takeaways"><strong>Takeaways →</strong><span>What I learned, and what was hardest</span></a>
+    </nav>
+  </div>
+</section>
+
+<!-- ===== SLIDE 2: takeaways. Kyle writes these. ===== -->
+<section class="slide" id="takeaways">
+  <header class="top"><h1>Takeaways</h1><span>Kyle Kavon</span></header>
+  <div class="takeaways">
+    <div class="line"><h2>What this made me think</h2><p class="todo">[Kyle: what do you see differently now?]</p></div>
+    <div class="line"><h2>My biggest lesson</h2><p class="todo">[Kyle: what would you tell someone starting tomorrow?]</p></div>
+    <div class="line"><h2>The hardest part</h2><p class="todo">[Kyle: what was hardest, and how did you get through it?]</p></div>
+  </div>
+  <a class="back" href="#home">← Back to home</a>
+</section>
+
+<script>
+  // Shows the slide named in the address, so links and the browser's Back button both work. Esc = home.
+  function show() {
+    var id = location.hash === '#takeaways' ? 'takeaways' : 'home';
+    document.querySelectorAll('.slide').forEach(function (s) { s.classList.toggle('on', s.id === id); });
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', show);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') location.hash = '#home'; });
+  show();
+</script>
+</body>
+</html>

@@ -265,3 +265,5 @@ ul.plain li { display: flex; justify-content: space-between; gap: 10px; padding:
   #panel-guides { display: block !important; }
 }
 .notes { margin-top: 3px; font-size: .74rem; color: var(--muted); display: grid; }
+.deck-link { margin-left: auto; font-size: .9rem; font-weight: 600; white-space: nowrap; }
+.app { scroll-margin-top: 64px; }
