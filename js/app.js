@@ -316,7 +316,7 @@
   function fold(key, title, body) {
     return '<details class="fold" data-fold="' + key + '"' + ((state.ui.open || {})[key] ? ' open' : '') + '><summary>' + title + '</summary><div class="fold-body">' + body + '</div></details>';
   }
-  function nextStep(tab, label) { return '<p class="next-step"><button class="btn primary big-btn" data-act="goto" data-to="' + tab + '">' + label + ' →</button></p>'; }
+  function nextStep(tab, label) { return '<p class="next-step"><button class="btn primary big-btn" data-act="goto" data-to="' + tab + '">' + label + '</button></p>'; }
 
   // =====================================================================
   // 1. SETUP

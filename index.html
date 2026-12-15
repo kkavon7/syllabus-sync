@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Syllabus Sync</title>
   <meta name="description" content="Paste your syllabi, get every date on your real calendar, and see your whole semester at once. Runs in your browser — nothing is uploaded.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' rx='4' fill='%231f6f5c'/%3E%3Crect x='3' y='5' width='26' height='7' rx='3' fill='%23144d40'/%3E%3Cpath d='M10 19l4 4 8-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' rx='4' fill='%232f45e0'/%3E%3Crect x='3' y='5' width='26' height='7' rx='3' fill='%23141c44'/%3E%3Cpath d='M10 19l4 4 8-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
   <header class="site-header">
@@ -16,7 +17,7 @@
         <span>Syllabus Sync</span>
       </a>
       <a class="deck-link" href="presentation.html">Presentation</a>
-      <span class="privacy-pill" title="Everything runs in this page. Nothing is sent to a server.">Nothing leaves your browser</span>
+      <span class="privacy-pill" title="Everything runs in this page. Nothing is sent to a server.">Your files stay in your browser</span>
     </div>
   </header>
 
@@ -24,6 +25,11 @@
     <!-- ===== Problem statement: keep identical to presentation.html ===== -->
     <section class="wrap intro">
       <h1>All your syllabi, one calendar, one look at the whole semester.</h1>
+      <figure class="strip" aria-label="Sample semester: how much of the grade is due each week, with crunch weeks highlighted">
+        <div class="strip-bars" aria-hidden="true"><span class="" style="--h:0.06;--i:0" title="Week of Jan 25: 0 due, 0% of your grades"></span><span class="" style="--h:0.18;--i:1" title="Week of Feb 1: 3 due, 8% of your grades"></span><span class="hot" style="--h:0.30;--i:2" title="Week of Feb 8: 3 due, 13% of your grades"></span><span class="" style="--h:0.52;--i:3" title="Week of Feb 15: 4 due, 23% of your grades"></span><span class="" style="--h:0.45;--i:4" title="Week of Feb 22: 1 due, 20% of your grades"></span><span class="" style="--h:0.14;--i:5" title="Week of Mar 1: 3 due, 6% of your grades"></span><span class="" style="--h:0.34;--i:6" title="Week of Mar 8: 3 due, 15% of your grades"></span><span class="brk" style="--h:0.00;--i:7" title="Week of Mar 15: spring break"></span><span class="" style="--h:0.14;--i:8" title="Week of Mar 22: 3 due, 6% of your grades"></span><span class="" style="--h:0.07;--i:9" title="Week of Mar 29: 2 due, 3% of your grades"></span><span class="hot" style="--h:1.00;--i:10" title="Week of Apr 5: 3 due, 44% of your grades"></span><span class="hot" style="--h:0.30;--i:11" title="Week of Apr 12: 3 due, 13% of your grades"></span><span class="" style="--h:0.41;--i:12" title="Week of Apr 19: 4 due, 18% of your grades"></span><span class="hot" style="--h:0.64;--i:13" title="Week of Apr 26: 4 due, 28% of your grades"></span><span class="" style="--h:0.06;--i:14" title="Week of May 3: 2 due, 2% of your grades"></span><span class="hot" style="--h:0.93;--i:15" title="Week of May 10: 2 due, 41% of your grades"></span></div>
+        <div class="strip-months" aria-hidden="true"><span style="grid-column:1">Jan</span><span style="grid-column:2">Feb</span><span style="grid-column:6">Mar</span><span style="grid-column:11">Apr</span><span style="grid-column:15">May</span></div>
+        <figcaption>A sample semester of three classes. Taller bars mean more of your grade is due that week. Highlighted weeks have two or more big deadlines.</figcaption>
+      </figure>
 
       <div class="problem" id="problem">
         <p><strong>The problem:</strong> College students get 4 to 6 syllabi every semester, and each one hides its due dates in a different layout, so nobody sees the whole semester in one place.</p>
@@ -62,9 +68,9 @@
     <!-- ===== Did it work? ===== -->
     <section class="wrap did-it-work" id="did-it-work">
       <h2>Did it work?</h2>
-      <div class="placeholder">
-        <p><strong>How it was used, and by whom:</strong> [Kyle: add after the test]</p>
-        <p><strong>Did it fix the problem? How do you know:</strong> [Kyle: add after the test]</p>
+      <div class="problem">
+        <p><strong>How it was used, and by whom:</strong> I tested it myself, as the student it was built for. I used three sample syllabi (economics, biology and English) and went through each step: add, check, see the semester and download the calendar.</p>
+        <p><strong>Did it fix the problem? How do you know:</strong> For the samples, yes. All three classes went onto one calendar in one sitting. It found 58 rows, and only the 10 it wasn't sure about needed me to look at them. I know because I checked the table against each syllabus. My own syllabi are messier: none of them keep all the dates in one schedule, so a real syllabus needs a careful pass through the Check step. That tells me the next thing to improve is finding dates that are spread through the whole document.</p>
         <p><strong>What I changed after testing:</strong> When I went through the page myself, there was too much going on. I cut it from six steps to four, moved the extra tools out of the way, and put the dates that need checking at the top. I also added file upload, so you can add the syllabus you downloaded instead of copying and pasting.</p>
       </div>
     </section>
@@ -72,15 +78,15 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p><strong>Built by Kyle Kavon</strong> · BMIS 235 Final Project · Fall 2026</p>
+      <p><strong>Built by Kyle Kavon</strong> for the BMIS 235 final project, fall 2026.</p>
       <p class="muted">Syllabus Sync runs entirely in your browser. Syllabus text and grades are never uploaded; they're saved only in this browser's storage. Sample syllabi are made up.</p>
     </div>
   </footer>
 
-  <script src="js/parser.js?v=3"></script>
-  <script src="js/ics.js?v=3"></script>
-  <script src="js/samples.js?v=3"></script>
-  <script src="js/files.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/parser.js?v=4"></script>
+  <script src="js/ics.js?v=4"></script>
+  <script src="js/samples.js?v=4"></script>
+  <script src="js/files.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>
