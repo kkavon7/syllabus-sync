@@ -59,6 +59,7 @@
       },
       ui: { tab: 'setup', filterClass: 'all', flaggedOnly: false, guideClass: 'all', standClass: '' },
       quiz: { classId: '', current: '', target: 'B', hours: '' },
+      study: {},
       compare: ''
     };
   }
@@ -78,6 +79,7 @@
         s.ui = Object.assign(b.ui, s.ui || {});
         s.quiz = Object.assign(b.quiz, s.quiz || {});
         s.term = Object.assign(b.term, s.term || {});
+        if (!s.study || typeof s.study !== 'object') s.study = {};
         ['breaks', 'classes', 'items'].forEach(function (k) { if (!Array.isArray(s[k])) s[k] = []; });
         return s;
       }
@@ -555,17 +557,8 @@
   // =====================================================================
   // 4. STUDY GUIDES
   // =====================================================================
-  function renderGuides() {
-    var el = $('#panel-guides');
-    if (!state.items.length) { el.innerHTML = '<div class="panel-head"><div><h2>Study guides</h2></div></div>' + emptyState('Study guides are built from your syllabi.'); return; }
-    var sel = state.ui.guideClass;
-    if (sel !== 'all' && !cls(sel)) sel = 'all';
-    var study = planStudyBlocks(), startBy = planStartBy(), today = todayISO();
-    var list = state.classes.filter(function (c) { return sel === 'all' || c.id === sel; });
-    el.innerHTML =
-      '<div class="panel-head"><div><h2>Study guides</h2><p class="muted">One page per class: how it is graded, every deadline in order with a checklist, its heavy weeks, and your study plan.</p></div>' +
-      '<div class="head-actions"><select id="guide-class">' + classOptions(sel, true) + '</select> <button class="btn" data-act="print">Print</button></div></div>' +
-      list.map(function (c) {
+  // Whole-class overview: grading, every deadline in order, heavy weeks and rules.
+  function guideOverview(c, study, startBy, today) {
         var its = state.items.filter(function (i) { return i.classId === c.id && i.date && i.include && i.type !== 'break'; });
         var timeline = its.map(function (i) { return { kind: 'item', date: i.date, item: i }; })
           .concat(study.filter(function (b) { return b.classId === c.id; }).map(function (b) { return { kind: 'study', date: b.date, b: b }; }))
@@ -604,7 +597,256 @@
           }).join('') + '</ul>' +
           (undated.length ? '<p class="small warn-text">⚠ ' + undated.length + ' item' + (undated.length > 1 ? 's have' : ' has') + ' no date yet: ' + undated.map(function (i) { return esc(i.title); }).join('; ') + '</p>' : '') +
           '</div></div></article>';
-      }).join('');
+  }
+
+
+  // ---------- per-test study guides ----------
+  // Everything here comes from the syllabus: what is listed between one test and the next.
+  var DRILL_PROMPTS = [
+    'Explain {t} out loud in your own words, without looking at your notes.',
+    'Write down the key terms for {t} and define each one from memory.',
+    'Work one example or practice problem on {t}, then check it against your notes.',
+    'Say how {t} connects to another topic on this test.',
+    'Teach {t} to a friend, or to an empty chair, in under a minute.'
+  ];
+  var CH_RE = /\b(?:read(?:ing)?:?\s*)?ch(?:apters?|s)?\.?\s*(\d+)(?:\s*(?:-|–|to)\s*(\d+))?((?:\s*(?:,|&|and)\s*\d+)*)/i;
+  function chaptersOf(title) {
+    var m = CH_RE.exec(title || '');
+    if (!m) return [];
+    var a = +m[1], b = m[2] ? +m[2] : a, out = [];
+    if (b < a || b - a > 11) return ['Chapters ' + a + '–' + b];
+    for (var n = a; n <= b; n++) out.push('Chapter ' + n);
+    (m[3] || '').replace(/\d+/g, function (x) { if (out.indexOf('Chapter ' + x) === -1) out.push('Chapter ' + x); return x; });
+    return out;
+  }
+  function readingOf(title) {
+    var m = CH_RE.exec(title || '');
+    return m ? m[0].replace(/^\s*(?:read(?:ing)?:?\s*)/i, '').replace(/^ch(?:apters?|s)?\.?\s*/i, 'Ch. ') : '';
+  }
+  function topicOf(title) {
+    var t = String(title || '');
+    var intro = /^\s*introduction\s*[:—–-]\s*(.+)$/i.exec(t);
+    if (intro) t = intro[1];
+    t = t.replace(CH_RE, ' ').replace(/\b(?:hw|homework|problem set|ps)\s*\d*\s*(?:due)?/ig, ' ').replace(/\bquiz\s*\d*/ig, ' ')
+      .replace(/\blab report\b.*$/i, ' ').replace(/\b(?:due|assigned)\b.*$/i, ' ');
+    var piece = t.split(/\s[—–-]\s|;|:/).map(function (x) { return x.replace(/^[\s,.;:()"'—–-]+|[\s,.;:()"'—–-]+$/g, ''); })
+      .filter(function (x) { return /[a-z]{3}/i.test(x) && !/^(read|reading|due|review)$/i.test(x); })[0] || '';
+    if (/^(first|last) day|^classes? (begin|start|end)|^no class|review$|^workshop$/i.test(piece)) return '';
+    return piece ? piece.charAt(0).toUpperCase() + piece.slice(1) : '';
+  }
+  // The tests (or, with no tests, the big assignments) a class has, in date order, each with what the syllabus lists before it.
+  function studyTargets(c) {
+    var all = state.items.filter(function (i) { return i.classId === c.id && i.date && i.type !== 'break'; }).sort(byDate);
+    var exams = all.filter(function (i) { return i.type === 'exam' && i.include; });
+    var kind = 'exam', list = exams;
+    if (!list.length) {
+      kind = 'work';
+      list = all.filter(function (i) { return i.include && ['paper', 'project', 'presentation'].indexOf(i.type) > -1 && !/\b(assigned|workshop|peer review|draft)\b/i.test(i.title); });
+    }
+    var prev = '';
+    return list.map(function (t, k) {
+      var win = all.filter(function (i) { return i.id !== t.id && i.date > prev && i.date <= t.date && list.indexOf(i) === -1; });
+      if (kind === 'exam') win = win.filter(function (i) { return i.date < t.date; });
+      prev = t.date;
+      var topics = [], readings = [], checks = [], reviews = [];
+      chaptersOf(t.title).forEach(function (x) { topics.push(x); });
+      win.forEach(function (i) {
+        var r = readingOf(i.title); if (r) readings.push({ text: r, date: i.date });
+        if (i.type === 'quiz') checks.push(i);
+        if (/review/i.test(i.title)) reviews.push(i);
+        // Content comes from class days, readings, homework and quizzes, not from papers or presentations.
+        var tp = ['topic', 'reading', 'assignment', 'quiz', 'homework', 'lab'].indexOf(i.type) > -1 && !/lab report/i.test(i.title) ? topicOf(i.title) : '';
+        if (tp && topics.indexOf(tp) === -1) topics.push(tp);
+      });
+      return {
+        key: c.id + '|' + t.title.toLowerCase(), kind: kind, item: t, index: k, topics: topics, readings: readings, checks: checks, reviews: reviews,
+        steps: kind === 'work' ? workSteps(t, all, win, list) : [],
+        cumulative: /cumulative|comprehensive|everything|all (?:the )?(?:chapters|material)/i.test(t.title + ' ' + (t.source || '')),
+        final: /\bfinal\b/i.test(t.title)
+      };
+    });
+  }
+  // Steps for a paper: anything naming the same paper ("Paper 2 workshop"), else what falls just before it.
+  function workSteps(t, all, win, list) {
+    var m = /\b(paper|essay|project)\s*(\d+)\b/i.exec(t.title);
+    if (m) {
+      var re = new RegExp('\\b' + m[1] + '\\s*' + m[2] + '\\b', 'i');
+      return all.filter(function (i) { return i.id !== t.id && re.test(i.title) && list.indexOf(i) === -1; });
+    }
+    return win.filter(function (i) { return !/\b(paper|essay|project)\s*\d+\b/i.test(i.title) && (i.include || /draft|workshop|peer review|rehears/i.test(i.title)); });
+  }
+  function studyState(key) {
+    if (!state.study) state.study = {};
+    var st = state.study[key] || (state.study[key] = { topics: {}, cards: {}, custom: [], earlier: null, cur: '', step: 0, reveal: false });
+    if (!st.topics) st.topics = {};
+    if (!st.cards) st.cards = {};
+    if (!st.custom) st.custom = [];
+    return st;
+  }
+  function topicRec(st, name) { return st.topics[name] || (st.topics[name] = { streak: 0, missed: 0, cleared: false }); }
+  // Topics the drill covers: this test's own, the ones you added, and earlier material when it is on the test.
+  function drillTopics(t, targets, st) {
+    var own = t.topics.concat(st.custom.filter(function (x) { return t.topics.indexOf(x) === -1; }));
+    var earlier = [];
+    var useEarlier = st.earlier == null ? t.cumulative : st.earlier;
+    if (useEarlier) targets.slice(0, t.index).forEach(function (p) { p.topics.forEach(function (x) { if (own.indexOf(x) === -1 && earlier.indexOf(x) === -1) earlier.push(x); }); });
+    return { own: own, earlier: earlier, all: own.concat(earlier), useEarlier: useEarlier };
+  }
+
+  function renderGuides() {
+    var el = $('#panel-guides');
+    if (!state.items.length) { el.innerHTML = '<div class="panel-head"><div><h2>Study guides</h2></div></div>' + emptyState('Study guides are built from your syllabi.'); return; }
+    var c = cls(state.ui.guideClass) || state.classes.find(function (k) { return state.items.some(function (i) { return i.classId === k.id; }); }) || state.classes[0];
+    state.ui.guideClass = c.id;
+    var targets = studyTargets(c);
+    var t = targets.find(function (x) { return x.key === state.ui.guideTest; }) ||
+      targets.find(function (x) { return x.item.date >= todayISO(); }) || targets[0];
+    if (t) state.ui.guideTest = t.key;
+    var study = planStudyBlocks(), startBy = planStartBy(), today = todayISO();
+
+    var classRail = '<div class="chip-rail" role="group" aria-label="Class">' + state.classes.filter(function (k) { return state.items.some(function (i) { return i.classId === k.id; }); }).map(function (k) {
+      return '<button class="chip' + (k.id === c.id ? ' on' : '') + '" data-act="guide-class" data-cid="' + k.id + '" aria-pressed="' + (k.id === c.id) + '"><span class="dot" style="background:' + esc(k.color) + '"></span>' + esc(shortName(k.id)) + '</button>';
+    }).join('') + '</div>';
+
+    var testRail = targets.length ? '<div class="chip-rail tests" role="group" aria-label="Test">' + targets.map(function (x) {
+      var st = studyState(x.key), d = drillTopics(x, targets, st);
+      var done = x.kind === 'exam' ? d.all.length && d.all.every(function (n) { return st.topics[n] && st.topics[n].cleared; }) : x.item.done;
+      return '<button class="chip test' + (x.key === t.key ? ' on' : '') + (done ? ' done' : '') + '" data-act="guide-test" data-key="' + esc(x.key) + '" aria-pressed="' + (x.key === t.key) + '">' +
+        esc(x.item.title) + '<small>' + fmtShort(x.item.date) + '</small></button>';
+    }).join('') + '</div>' : '';
+
+    var main = t ? (t.kind === 'exam' ? testGuide(c, t, targets, study, today) : workGuide(c, t, today)) :
+      '<p class="muted">No tests or big assignments with dates were found for this class. Add them in step 2, Check the dates.</p>';
+
+    el.innerHTML =
+      '<div class="panel-head"><div><h2>Study guides</h2><p class="muted">Pick a class, then a test. Each guide is built from what that syllabus lists before the test.</p></div>' +
+      '<div class="head-actions"><button class="btn" data-act="print">Print</button></div></div>' +
+      classRail + testRail +
+      (targets.length && targets[0].kind === 'work' ? '<p class="muted small">This syllabus has no exams, so its guides are for the big assignments.</p>' : '') +
+      main +
+      '<div class="folds">' + fold('overview-' + c.id, 'Whole class overview: grading, every deadline, rules', guideOverview(c, study, startBy, today)) + '</div>';
+  }
+
+  function countdownText(date, today) {
+    var d = daysBetween(today, date);
+    return d > 1 ? '<b>' + d + '</b> days' : d === 1 ? '<b>Tomorrow</b>' : d === 0 ? '<b>Today</b>' : '<b>Done</b>';
+  }
+
+  function testGuide(c, t, targets, study, today) {
+    var st = studyState(t.key), d = drillTopics(t, targets, st), it = t.item;
+    var cleared = d.all.filter(function (n) { return st.topics[n] && st.topics[n].cleared; }).length;
+    var sessions = study.filter(function (b) { return b.examId === it.id; }).sort(byDate);
+    var earlierGroups = targets.slice(0, t.index).filter(function (p) { return p.topics.length; });
+    function status(n) { var r = st.topics[n]; return r && r.cleared ? 'cleared' : r && (r.streak || r.missed) ? 'going' : ''; }
+    function topicLi(n, mine) {
+      return '<li class="' + status(n) + '"><span>' + esc(n) + '</span>' + (mine ? '<button class="icon-btn" data-act="del-topic" data-name="' + esc(n) + '" title="Remove this topic" aria-label="Remove ' + esc(n) + '">✕</button>' : '') + '</li>';
+    }
+    var earlierNote = !earlierGroups.length ? '' :
+      t.cumulative ? '<p class="small">The syllabus says this test is <strong>cumulative</strong>, so earlier material is in the drill.</p>' :
+      t.final ? '<p class="small">The syllabus doesn\'t say whether the final covers earlier material. Ask your professor. To be safe, you can drill it too.</p>' :
+      '<p class="small muted">Earlier material this test may build on.</p>';
+
+    var html = '<section class="test-card" style="--c:' + esc(c.color) + '">' +
+      '<header class="test-head"><div><h3>' + esc(it.title) + '</h3><p class="muted">' + esc(fmtDate(it.date)) + (it.time ? ', ' + fmtTime(it.time) : '') + (num(it.weight) ? '. Worth ' + round1(it.weight) + '% of your grade.' : '.') + '</p></div>' +
+      '<p class="countdown">' + countdownText(it.date, today) + '</p></header>' +
+      '<div class="ready"><span class="meter"><span style="width:' + (d.all.length ? cleared / d.all.length * 100 : 0).toFixed(0) + '%;background:var(--c)"></span></span><span class="small"><strong>' + cleared + ' of ' + d.all.length + '</strong> topics cleared</span></div>' +
+      '<div class="test-grid"><div>' +
+      '<h4>On this test</h4>' +
+      (t.topics.length || st.custom.length ? '<ul class="topic-list">' + t.topics.map(function (n) { return topicLi(n, false); }).join('') + st.custom.filter(function (n) { return t.topics.indexOf(n) === -1; }).map(function (n) { return topicLi(n, true); }).join('') + '</ul>'
+        : t.cumulative && earlierGroups.length ? '<p class="small">It covers everything from the earlier tests, listed here. Add anything new since then below.</p>'
+        : '<p class="small">The syllabus doesn\'t list what\'s on this test. Add the topics from your notes or the review sheet below.</p>') +
+      '<div class="add-row"><input type="text" id="new-topic" placeholder="Add a topic" aria-label="Add a topic"><button class="btn small" data-act="add-topic">Add</button></div>' +
+      (t.readings.length ? '<p class="small"><strong>Readings:</strong> ' + t.readings.map(function (r) { return esc(r.text) + ' (' + fmtShort(r.date) + ')'; }).join(', ') + '</p>' : '') +
+      (t.checks.length ? '<p class="small"><strong>Quizzes before it:</strong> ' + t.checks.map(function (q) { return esc(q.title) + ' (' + fmtShort(q.date) + ')'; }).join(', ') + '. Your scores show what to review.</p>' : '') +
+      (t.reviews.length ? '<p class="small"><strong>Review day:</strong> ' + t.reviews.map(function (r) { return fmtDate(r.date); }).join(', ') + '. Bring your questions.</p>' : '') +
+      '</div><div>' +
+      (earlierGroups.length ? '<h4>Earlier material</h4>' + earlierNote + earlierGroups.map(function (p) {
+        return '<p class="small earlier"><strong>' + esc(p.item.title) + ':</strong> ' + p.topics.map(esc).join(', ') + '</p>';
+      }).join('') + '<label class="check small"><input type="checkbox" id="earlier-toggle"' + (d.useEarlier ? ' checked' : '') + '> Include earlier material in the drill</label>' : '') +
+      '<h4>Your study sessions</h4>' + (sessions.length ? '<ul class="plain small">' + sessions.map(function (b) { return '<li><span>' + esc(fmtDate(b.date)) + '</span><strong>' + fmtTime(b.start) + '–' + fmtTime(b.end) + '</strong></li>'; }).join('') + '</ul><p class="muted small">These go on your calendar too.</p>'
+        : '<p class="muted small">' + (daysBetween(today, it.date) < 0 ? 'This test is over.' : 'Turn on study sessions in step 4 to plan them.') + '</p>') +
+      '</div></div></section>';
+
+    html += renderDrill(t, st, d);
+    html += '<h3 class="section-title">Your topic ledger</h3>' + (d.all.length ? '<table class="ledger-table"><thead><tr><th>Topic</th><th class="num">Missed</th><th class="num">Status</th></tr></thead><tbody>' +
+      d.all.map(function (n) { var r = st.topics[n] || {}; return '<tr><td>' + esc(n) + (d.earlier.indexOf(n) > -1 ? ' <span class="muted small">(earlier)</span>' : '') + '</td><td class="num">' + (r.missed || 0) + '</td><td class="num ' + (r.cleared ? 'good' : '') + '">' + (r.cleared ? 'Cleared' : r.streak ? r.streak + ' of 3' : 'Not started') + '</td></tr>'; }).join('') +
+      '</tbody></table><p><button class="btn ghost small" data-act="drill-reset">Start this test over</button></p>' : '<p class="muted small">Add a topic to start the drill.</p>');
+    return html;
+  }
+
+  function renderDrill(t, st, d) {
+    if (!d.all.length) return '';
+    if (d.all.indexOf(st.cur) === -1) st.cur = d.all.find(function (n) { return !(st.topics[n] && st.topics[n].cleared); }) || d.all[0];
+    var n = st.cur, r = topicRec(st, n), cards = st.cards[n] || [];
+    var pos = d.all.indexOf(n);
+    var rail = '<div class="chip-rail topics" role="group" aria-label="Topic">' + d.all.map(function (x) {
+      var rx = st.topics[x];
+      return '<button class="chip small' + (x === n ? ' on' : '') + (rx && rx.cleared ? ' done' : '') + '" data-act="drill-topic" data-name="' + esc(x) + '" aria-pressed="' + (x === n) + '">' + esc(x) + '</button>';
+    }).join('') + '</div>';
+    var streak = '<div class="streak" aria-label="' + r.streak + ' of 3 in a row">' + [0, 1, 2].map(function (k) { return '<span class="' + (k < r.streak ? 'hit' : '') + '">' + (k + 1) + '</span>'; }).join('') + '<small>' + (r.cleared ? 'cleared' : r.streak + ' of 3 in a row') + '</small></div>';
+    var body;
+    if (r.cleared) {
+      var next = d.all.find(function (x) { return !(st.topics[x] && st.topics[x].cleared); });
+      body = '<div class="cleared"><span class="stamp">Cleared</span><p class="big">' + esc(n) + '</p><p class="muted">Three in a row. ' + (next ? 'On to the next one.' : 'Every topic on this test is cleared.') + '</p>' +
+        '<div class="actions">' + (next ? '<button class="btn primary" data-act="drill-topic" data-name="' + esc(next) + '">Next topic: ' + esc(next) + '</button>' : '') + '<button class="btn" data-act="drill-again">Drill this topic again</button></div></div>';
+    } else {
+      var useCard = cards.length && st.step % (cards.length + 1) !== cards.length;
+      var card = useCard ? cards[st.step % (cards.length + 1)] : null;
+      var prompt = card ? esc(card.q) : esc(DRILL_PROMPTS[st.step % DRILL_PROMPTS.length].replace('{t}', n));
+      body = '<p class="q">' + prompt + '</p>' +
+        (card && st.reveal ? '<div class="answer-box"><strong>Your answer:</strong> ' + esc(card.a || '(no answer saved)') + '</div>' : '') +
+        '<div class="actions">' + (card && !st.reveal ? '<button class="btn primary" data-act="drill-reveal">Show answer</button>'
+          : '<button class="btn primary" data-act="drill-got">I got it</button><button class="btn" data-act="drill-miss">Not yet</button>') + '</div>' +
+        '<p class="muted small">' + (card ? 'One of your own questions.' : 'Be honest. A miss starts the streak over.') + '</p>';
+    }
+    return '<section class="drill" aria-live="polite"><div class="drill-top"><h3>Drill: 3 in a row</h3><span class="small muted">Topic ' + (pos + 1) + ' of ' + d.all.length + '</span></div>' + rail +
+      '<div class="drill-card"><div class="drill-head"><span class="sec">' + esc(n) + (d.earlier.indexOf(n) > -1 ? ' (earlier material)' : '') + '</span>' + streak + '</div>' + body + '</div>' +
+      fold('cards-' + t.key, 'Your own questions for ' + esc(n) + ' (' + cards.length + ')',
+        (cards.length ? '<ul class="plain small">' + cards.map(function (cd, k) { return '<li><span>' + esc(cd.q) + '</span><button class="icon-btn" data-act="del-card" data-k="' + k + '" aria-label="Delete this question">✕</button></li>'; }).join('') + '</ul>' : '<p class="muted small">Add questions from your notes, the slides or a review sheet. They mix into the drill for this topic.</p>') +
+        '<div class="card-form"><input type="text" id="card-q" placeholder="Question" aria-label="Question"><input type="text" id="card-a" placeholder="Answer" aria-label="Answer"><button class="btn small" data-act="add-card">Add question</button></div>') +
+      '</section>';
+  }
+
+  function workGuide(c, t, today) {
+    var it = t.item;
+    return '<section class="test-card" style="--c:' + esc(c.color) + '">' +
+      '<header class="test-head"><div><h3>' + esc(it.title) + '</h3><p class="muted">' + esc(fmtDate(it.date)) + (num(it.weight) ? '. Worth ' + round1(it.weight) + '% of your grade.' : '.') + '</p></div>' +
+      '<p class="countdown">' + countdownText(it.date, today) + '</p></header>' +
+      '<h4>Steps before it\'s due</h4>' + (t.steps.length ? '<ul class="plain">' + t.steps.map(function (i) {
+        return '<li><label class="check"><input type="checkbox" data-done="' + i.id + '"' + (i.done ? ' checked' : '') + '> ' + esc(i.title) + '</label><span class="muted small">' + fmtShort(i.date) + '</span></li>';
+      }).join('') + '</ul>' : '<p class="muted small">The syllabus lists no steps before this one.</p>') +
+      '<p><label class="check"><input type="checkbox" data-done="' + it.id + '"' + (it.done ? ' checked' : '') + '> <strong>Turned in</strong></label></p></section>';
+  }
+
+  // Drill actions. Returns true when it handled the click.
+  function drillAction(act, btn) {
+    var c = cls(state.ui.guideClass); if (!c) return false;
+    var targets = studyTargets(c), t = targets.find(function (x) { return x.key === state.ui.guideTest; });
+    if (act === 'guide-class') { state.ui.guideClass = btn.dataset.cid; state.ui.guideTest = ''; save(); renderGuides(); return true; }
+    if (act === 'guide-test') { state.ui.guideTest = btn.dataset.key; save(); renderGuides(); return true; }
+    if (!t) return false;
+    var st = studyState(t.key);
+    var r = st.cur ? topicRec(st, st.cur) : null;
+    switch (act) {
+      case 'drill-topic': st.cur = btn.dataset.name; st.reveal = false; break;
+      case 'drill-reveal': st.reveal = true; break;
+      case 'drill-got': if (r) { r.streak++; if (r.streak >= 3) { r.streak = 3; r.cleared = true; } } st.step++; st.reveal = false; break;
+      case 'drill-miss': if (r) { r.streak = 0; r.missed++; } st.step++; st.reveal = false; break;
+      case 'drill-again': if (r) { r.streak = 0; r.cleared = false; } break;
+      case 'drill-reset': if (!confirm('Start ' + t.item.title + ' over? This clears your streaks and misses for it. Your own questions are kept.')) return true; st.topics = {}; st.step = 0; st.cur = ''; break;
+      case 'add-topic': var nt = ($('#new-topic').value || '').trim(); if (!nt) { $('#new-topic').focus(); return true; } if (st.custom.indexOf(nt) === -1 && t.topics.indexOf(nt) === -1) st.custom.push(nt); st.cur = nt; break;
+      case 'del-topic': st.custom = st.custom.filter(function (x) { return x !== btn.dataset.name; }); if (st.cur === btn.dataset.name) st.cur = ''; break;
+      case 'add-card':
+        var q = ($('#card-q').value || '').trim(), an = ($('#card-a').value || '').trim();
+        if (!q) { $('#card-q').focus(); return true; }
+        (st.cards[st.cur] = st.cards[st.cur] || []).push({ q: q, a: an }); state.ui.open = state.ui.open || {}; state.ui.open['cards-' + t.key] = true; break;
+      case 'del-card': (st.cards[st.cur] || []).splice(+btn.dataset.k, 1); break;
+      default: return false;
+    }
+    save(); renderGuides();
+    if (act === 'add-topic' && $('#new-topic')) $('#new-topic').focus();
+    if (act === 'add-card' && $('#card-q')) $('#card-q').focus();
+    return true;
   }
 
   // =====================================================================
@@ -1017,6 +1259,7 @@
     var act = btn.dataset.act;
     var row = btn.closest('[data-id]'), card = btn.closest('[data-cid]');
     var item = row && state.items.find(function (i) { return i.id === row.dataset.id; });
+    if (/^(guide-|drill-|add-topic|del-topic|add-card|del-card)/.test(act) && drillAction(act, btn)) return;
     switch (act) {
       case 'load-samples': loadSamples(); return;
       case 'goto': showTab(btn.dataset.to); $('#app').scrollIntoView(); return;
@@ -1134,6 +1377,7 @@
     if (t.id === 'show-details') { state.ui.details = t.checked; save(); renderReview(); return; }
     // Guides
     if (t.id === 'guide-class') { state.ui.guideClass = t.value; save(); renderGuides(); return; }
+    if (t.id === 'earlier-toggle') { var gc = cls(state.ui.guideClass), gt = gc && studyTargets(gc).find(function (x) { return x.key === state.ui.guideTest; }); if (gt) { studyState(gt.key).earlier = t.checked; save(); renderGuides(); } return; }
     if (t.dataset.gf === 'studyLink') { cls(t.dataset.cid).studyLink = t.value.trim(); save(); if (e.type === 'change') renderGuides(); return; }
     if (t.dataset.done) {
       var di = state.items.find(function (i) { return i.id === t.dataset.done; });
